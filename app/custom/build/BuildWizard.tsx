@@ -65,7 +65,7 @@ export default function BuildWizard({ distilleries, availableColors }: BuildWiza
       const updatedCart = await addToCart(
         cartId,
         'gid://shopify/ProductVariant/43150822277183',
-        1,
+        state.order.quantity,
         [{ key: '_custom_inquiry_id', value: inquiryId }]
       )
 
