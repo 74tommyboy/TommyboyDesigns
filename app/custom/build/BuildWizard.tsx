@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { addToCart, createCart } from '@/lib/shopify'
 import { useCart } from '@/components/layout/CartProvider'
 import StepIndicator from '@/components/custom/StepIndicator'
 import WizardNav from '@/components/custom/WizardNav'
+import AddedToCart from '@/components/custom/AddedToCart'
 import ShapeStep from './steps/ShapeStep'
 import ColorsStep from './steps/ColorsStep'
 import DetailsStep from './steps/DetailsStep'
@@ -21,11 +21,12 @@ interface BuildWizardProps {
 }
 
 export default function BuildWizard({ distilleries, availableColors }: BuildWizardProps) {
-  const { cart } = useCart()
+  const { addItem } = useCart()
   const [step, setStep] = useState(1)
   const [state, setState] = useState<WizardState>(INITIAL_WIZARD_STATE)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [added, setAdded] = useState(false)
 
   const update = (patch: Partial<WizardState>) => setState(s => ({ ...s, ...patch }))
 
@@ -61,19 +62,30 @@ export default function BuildWizard({ distilleries, availableColors }: BuildWiza
       }
       const { inquiryId } = await res.json()
 
-      const cartId = cart?.id ?? (await createCart()).id
-      const updatedCart = await addToCart(
-        cartId,
+      await addItem(
         'gid://shopify/ProductVariant/43150822277183',
         state.order.quantity,
         [{ key: '_custom_inquiry_id', value: inquiryId }]
       )
-
-      window.location.href = updatedCart.checkoutUrl
+      setAdded(true)
+      setSubmitting(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
       setSubmitting(false)
     }
+  }
+
+  if (added) {
+    return (
+      <AddedToCart
+        item="tag"
+        onBuildAnother={() => {
+          setState(INITIAL_WIZARD_STATE)
+          setStep(1)
+          setAdded(false)
+        }}
+      />
+    )
   }
 
   return (

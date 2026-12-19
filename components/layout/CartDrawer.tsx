@@ -17,14 +17,14 @@ export default function CartDrawer() {
       {/* Backdrop */}
       {cartOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 transition-opacity"
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] transition-opacity"
           onClick={closeCart}
         />
       )}
 
       {/* Drawer */}
       <div
-        className={`fixed right-0 top-0 h-full w-full max-w-md bg-navy-800 border-l border-amber-bourbon/20 z-50 flex flex-col shadow-glass transition-transform duration-300 ${
+        className={`fixed right-0 top-0 h-full w-full max-w-md bg-navy-800 border-l border-amber-bourbon/20 z-[60] flex flex-col shadow-glass transition-transform duration-300 ${
           cartOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -79,7 +79,7 @@ export default function CartDrawer() {
                     {line.merchandise.title !== 'Default Title' && (
                       <p className="text-steel text-xs mt-0.5">{line.merchandise.title}</p>
                     )}
-                    {line.attributes.map((attr) => (
+                    {line.attributes.filter((attr) => !attr.key.startsWith('_')).map((attr) => (
                       <p key={attr.key} className="text-steel/70 text-xs mt-0.5">
                         {attr.key}: {attr.value}
                       </p>
@@ -145,6 +145,9 @@ export default function CartDrawer() {
                 )}
               </a>
             )}
+            <button type="button" onClick={closeCart} className="btn-outline w-full justify-center">
+              Continue Shopping
+            </button>
             <p className="text-center text-steel/50 text-xs">
               Taxes and shipping calculated at checkout
             </p>

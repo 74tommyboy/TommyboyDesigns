@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { addToCart, createCart } from '@/lib/shopify'
 import { useCart } from '@/components/layout/CartProvider'
 import StepIndicator from '@/components/custom/StepIndicator'
 import WizardNav from '@/components/custom/WizardNav'
+import AddedToCart from '@/components/custom/AddedToCart'
 import ShapeStep from './steps/ShapeStep'
 import ColorsStep from '@/app/custom/build/steps/ColorsStep'
 import UploadsStep from '@/app/custom/build/steps/UploadsStep'
@@ -21,11 +21,12 @@ interface CoasterWizardProps {
 }
 
 export default function CoasterWizard({ availableColors }: CoasterWizardProps) {
-  const { cart } = useCart()
+  const { addItem } = useCart()
   const [step, setStep] = useState(1)
   const [state, setState] = useState<CoasterWizardState>(INITIAL_COASTER_STATE)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [added, setAdded] = useState(false)
 
   const update = (patch: Partial<CoasterWizardState>) => setState(s => ({ ...s, ...patch }))
 
@@ -60,19 +61,30 @@ export default function CoasterWizard({ availableColors }: CoasterWizardProps) {
       }
       const { inquiryId } = await res.json()
 
-      const cartId = cart?.id ?? (await createCart()).id
-      const updatedCart = await addToCart(
-        cartId,
+      await addItem(
         COASTER_VARIANT_ID,
         1,
         [{ key: '_custom_inquiry_id', value: inquiryId }]
       )
-
-      window.location.href = updatedCart.checkoutUrl
+      setAdded(true)
+      setSubmitting(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
       setSubmitting(false)
     }
+  }
+
+  if (added) {
+    return (
+      <AddedToCart
+        item="coaster"
+        onBuildAnother={() => {
+          setState(INITIAL_COASTER_STATE)
+          setStep(1)
+          setAdded(false)
+        }}
+      />
+    )
   }
 
   return (

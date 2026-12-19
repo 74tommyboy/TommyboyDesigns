@@ -216,6 +216,36 @@ export async function getCollection(handle: string): Promise<ShopifyCollection |
   return data.collection
 }
 
+// ─── Cart ─────────────────────────────────────────────────
+// Returns null once a cart has been checked out or has expired.
+export async function getCart(cartId: string): Promise<ShopifyCart | null> {
+  const data = await shopifyFetch<{ cart: ShopifyCart | null }>(`
+    query GetCart($cartId: ID!) {
+      cart(id: $cartId) {
+        id checkoutUrl totalQuantity
+        cost { totalAmount { amount currencyCode } }
+        lines(first: 20) {
+          edges {
+            node {
+              id quantity
+              attributes { key value }
+              merchandise {
+                ... on ProductVariant {
+                  id title
+                  product { title handle }
+                  image { url altText }
+                  price { amount currencyCode }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  `, { cartId })
+  return data.cart
+}
+
 // ─── Cart Mutations ───────────────────────────────────────
 export async function createCart(): Promise<ShopifyCart> {
   const data = await shopifyFetch<{ cartCreate: { cart: ShopifyCart } }>(`
