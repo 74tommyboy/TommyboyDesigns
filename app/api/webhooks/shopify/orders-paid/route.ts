@@ -33,24 +33,35 @@ export async function POST(req: NextRequest) {
 
   const order = JSON.parse(body)
 
-  // Find a line item that carries a custom inquiry ID
-  const customLineItem = (order.line_items ?? []).find((item: { properties?: { name: string; value: string }[] }) =>
-    (item.properties ?? []).some(p => p.name === '_custom_inquiry_id')
-  )
+  // One order can carry several custom designs (e.g. a tag and a coaster)
+  const lineItems: { properties?: { name: string; value: string }[] }[] = order.line_items ?? []
+  const inquiryIds = Array.from(new Set(
+    lineItems
+      .flatMap(item => item.properties ?? [])
+      .filter(p => p.name === '_custom_inquiry_id' && p.value)
+      .map(p => p.value)
+  ))
 
-  if (!customLineItem) {
-    // Not a custom inquiry order — ignore silently
-    return NextResponse.json({ ok: true })
+  // Try every design even if one fails
+  let failed = false
+  for (const inquiryId of inquiryIds) {
+    try {
+      if (!(await emailInquiry(inquiryId, order.id))) failed = true
+    } catch (err) {
+      console.error('Inquiry email failed:', inquiryId, err)
+      failed = true
+    }
   }
 
-  const inquiryId = customLineItem.properties.find(
-    (p: { name: string; value: string }) => p.name === '_custom_inquiry_id'
-  )?.value
-
-  if (!inquiryId) {
-    return NextResponse.json({ ok: true })
+  // Return 500 so Shopify retries
+  if (failed) {
+    return NextResponse.json({ error: 'Inquiry email failed' }, { status: 500 })
   }
 
+  return NextResponse.json({ ok: true })
+}
+
+async function emailInquiry(inquiryId: string, orderId: number): Promise<boolean> {
   const { data: inquiry, error } = await supabaseAdmin
     .from('custom_inquiries')
     .select('*')
@@ -58,9 +69,8 @@ export async function POST(req: NextRequest) {
     .single()
 
   if (error || !inquiry) {
-    console.error('Inquiry lookup failed:', error)
-    // Return 500 so Shopify retries
-    return NextResponse.json({ error: 'Inquiry not found' }, { status: 500 })
+    console.error('Inquiry lookup failed:', inquiryId, error)
+    return false
   }
 
   // Generate signed URLs for any uploaded files (7-day expiry)
@@ -129,12 +139,17 @@ export async function POST(req: NextRequest) {
     to: OWNER_EMAIL,
     subject,
     html: emailHtml,
+  }, {
+    // Stops a Shopify retry from re-sending designs that already went out
+    idempotencyKey: `inquiry/${orderId}/${inquiryId}`,
   })
 
-  if (emailResult.error) {
-    console.error('Resend failed:', emailResult.error)
-    return NextResponse.json({ error: 'Email send failed' }, { status: 500 })
+  // Upload links are re-signed on each retry, so Resend reports a reused key
+  // with a different body. That means the email was already sent.
+  if (emailResult.error && emailResult.error.name !== 'invalid_idempotent_request') {
+    console.error('Resend failed:', inquiryId, emailResult.error)
+    return false
   }
 
-  return NextResponse.json({ ok: true })
+  return true
 }

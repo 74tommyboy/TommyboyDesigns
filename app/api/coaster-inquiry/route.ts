@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
   const { data: inserted, error: dbError } = await supabaseAdmin
     .from('custom_inquiries')
     .insert({
+      product_type: 'coaster',
       shape,
       colors: colors ?? [],
       details: { otherShapeDescription: otherShapeDescription ?? '' },
