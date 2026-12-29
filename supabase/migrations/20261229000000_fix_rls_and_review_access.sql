@@ -23,7 +23,7 @@ DECLARE cmd record;
 BEGIN
   FOR cmd IN
     SELECT * FROM pg_event_trigger_ddl_commands()
-    WHERE command_tag IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
+    WHERE (command_tag LIKE 'CREATE%' OR command_tag = 'SELECT INTO')
       AND object_type IN ('table', 'partitioned table')
       AND schema_name = 'public'
   LOOP
@@ -35,7 +35,6 @@ REVOKE EXECUTE ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authentic
 
 DROP EVENT TRIGGER IF EXISTS ensure_rls;
 CREATE EVENT TRIGGER ensure_rls ON ddl_command_end
-  WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
   EXECUTE FUNCTION public.rls_auto_enable();
 
 -- 3. Reviews: anon may only read public columns; writes go through the server.
