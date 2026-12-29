@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createHmac } from 'crypto'
 import { createClient } from '@supabase/supabase-js'
 import { Resend } from 'resend'
+import { supabaseAdmin } from '@/lib/supabase-admin'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
   const supabase = getSupabase()
   let query = supabase
     .from('reviews')
-    .select('*')
+    .select('id, product_handle, product_title, reviewer_name, rating, body, verified, approved, created_at')
     .eq('approved', true)
     .order('created_at', { ascending: false })
     .limit(20)
@@ -52,9 +53,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid review token' }, { status: 403 })
   }
 
-  const supabase = getSupabase()
+  // Service role: the anon key cannot insert reviews or read order_id
   // Check if this order already submitted a review for this product
-  const { data: existing } = await supabase
+  const { data: existing } = await supabaseAdmin
     .from('reviews')
     .select('id')
     .eq('order_id', order_id)
@@ -65,7 +66,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Review already submitted for this order' }, { status: 409 })
   }
 
-  const { error } = await supabase.from('reviews').insert({
+  const { error } = await supabaseAdmin.from('reviews').insert({
     product_handle,
     product_title,
     reviewer_name,
